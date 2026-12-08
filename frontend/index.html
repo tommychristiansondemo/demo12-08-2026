@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clause &amp; Schema Guard</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="favicon.svg" alt="" width="26" height="26">
+      <span>Clause &amp; Schema Guard</span>
+    </div>
+    <nav id="nav" class="nav" hidden>
+      <button class="navlink" data-view="validate">Validate</button>
+      <button class="navlink" data-view="rulesets">Rulesets</button>
+      <button class="navlink" data-view="audit">Audit log</button>
+      <a class="navlink insights-link" target="_blank" rel="opener" href="#">Ask about this build &#8599;</a>
+      <a class="navlink insights-link" data-hash="models" target="_blank" rel="opener" href="#">Choose the LLM &#8599;</a>
+    </nav>
+    <div id="who" class="who" hidden>
+      <span id="whoName"></span>
+      <span id="whoRole" class="badge"></span>
+      <button id="signOut" class="btn ghost small">Sign out</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ============ AUTH ============ -->
+    <section id="authView" class="auth" hidden>
+      <div class="auth-intro">
+        <h1>Catch compliance problems before they reach production.</h1>
+        <p>Validate matter metadata, retention and legal hold policies, and OpenAPI documents against the
+          organization's compliance rules. Every check is recorded in a tamper-resistant audit trail.</p>
+        <ul class="roles">
+          <li><strong>Developer</strong> runs validations and sees their own history.</li>
+          <li><strong>Compliance admin</strong> authors rulesets and reviews the organization-wide audit trail.</li>
+        </ul>
+        <p class="small">Curious how this was built? After signing in, use
+          <a class="insights-link" target="_blank" rel="opener" href="#">the Build Insights chatbot &#8599;</a></p>
+      </div>
+      <div class="card auth-card">
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="signin" role="tab">Sign in</button>
+          <button class="tab" data-tab="signup" role="tab">Create account</button>
+        </div>
+        <form id="signinForm" class="form" autocomplete="on">
+          <label>Username <input name="username" required autocomplete="username" maxlength="64"></label>
+          <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+          <button class="btn primary" type="submit">Sign in</button>
+        </form>
+        <form id="signupForm" class="form" hidden autocomplete="off">
+          <label>Username <input name="username" required pattern="[A-Za-z0-9._\-]{3,64}" maxlength="64"
+                 title="3-64 letters, digits, dot, dash or underscore" autocomplete="off"></label>
+          <label>Password <input name="password" type="password" required minlength="6" autocomplete="new-password">
+            <small>At least 6 characters.</small></label>
+          <fieldset class="rolepick">
+            <legend>Role</legend>
+            <label class="radio"><input type="radio" name="role" value="developer" checked>
+              <span><strong>Developer</strong><small>Validate payloads, view own history</small></span></label>
+            <label class="radio"><input type="radio" name="role" value="compliance-admin">
+              <span><strong>Compliance admin</strong><small>Manage rulesets, view the full audit trail</small></span></label>
+          </fieldset>
+          <button class="btn primary" type="submit">Create account &amp; sign in</button>
+          <p class="hint">No email needed. Create as many accounts as you like, for example <code>alex-dev</code>
+            and <code>alex-admin</code>, to try each role.</p>
+        </form>
+        <p id="authMsg" class="msg" role="alert"></p>
+      </div>
+    </section>
+
+    <!-- ============ VALIDATE ============ -->
+    <section id="validateView" class="view" hidden>
+      <div class="view-head">
+        <h2>Validate a payload</h2>
+        <p>Paste JSON and pick a ruleset. The payload itself is not stored, only the verdict.</p>
+      </div>
+      <div class="split">
+        <div class="card">
+          <div class="row">
+            <label class="grow">Ruleset <select id="vRuleset"></select></label>
+            <button id="vSample" class="btn ghost" type="button">Load sample</button>
+          </div>
+          <p id="vRulesetDesc" class="muted small"></p>
+          <label>Payload (JSON)
+            <textarea id="vPayload" class="code" rows="18" spellcheck="false"></textarea>
+          </label>
+          <div class="row">
+            <label class="grow">Label <span class="muted">(optional, e.g. PR-1234)</span>
+              <input id="vLabel" maxlength="80"></label>
+            <button id="vRun" class="btn primary" type="button">Validate</button>
+          </div>
+        </div>
+        <div class="card" id="vResult">
+          <div class="empty">Results appear here.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ RULESETS ============ -->
+    <section id="rulesetsView" class="view" hidden>
+      <div class="view-head row">
+        <div class="grow">
+          <h2>Rulesets</h2>
+          <p>Built-in rulesets are read-only. Compliance admins can clone them or create new ones.</p>
+        </div>
+        <button id="rsNew" class="btn primary admin-only" type="button">New ruleset</button>
+      </div>
+      <div class="split">
+        <div id="rsList" class="list"></div>
+        <div id="rsDetail" class="card"><div class="empty">Select a ruleset.</div></div>
+      </div>
+    </section>
+
+    <!-- ============ AUDIT ============ -->
+    <section id="auditView" class="view" hidden>
+      <div class="view-head row">
+        <div class="grow">
+          <h2>Audit log</h2>
+          <p id="auditDesc">Your validation and change history, retained for 90 days.</p>
+        </div>
+        <div class="seg admin-only">
+          <button class="segbtn active" data-scope="mine">Mine</button>
+          <button class="segbtn" data-scope="all">Everyone</button>
+        </div>
+        <button id="auditRefresh" class="btn ghost" type="button">Refresh</button>
+      </div>
+      <div class="card flush">
+        <table class="table">
+          <thead><tr><th>Time</th><th>User</th><th>Role</th><th>Action</th><th>Outcome</th><th>Details</th></tr></thead>
+          <tbody id="auditRows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span id="health" class="health">Checking API…</span>
+    <span class="muted">Demo environment. Do not enter real client data.</span>
+  </footer>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Build Insights</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img src="favicon.svg" alt="" width="26" height="26"><span>Build Insights</span></div>
+    <nav id="nav" class="nav" hidden>
+      <button class="navlink" data-view="chat">Chat</button>
+      <button class="navlink" data-view="models">Model routing</button>
+      <button class="navlink" data-view="reasoning">LLM reasoning</button>
+      <button class="navlink" data-view="logs">AWS logs</button>
+      <button class="navlink" data-view="resources">Resources</button>
+      <button class="navlink" data-view="knowledge">Knowledge file</button>
+    </nav>
+    <div class="who">
+      <a id="mainLink" class="navlink" href="#">Back to the app</a>
+      <span id="whoName" class="badge" hidden></span>
+      <button id="signOut" class="btn small" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="authView" class="card auth" hidden>
+      <h1>Sign in</h1>
+      <p class="muted">Use any account you created on the main application. Both roles have full access here.</p>
+      <form id="signinForm">
+        <label>Username <input name="username" required autocomplete="username"></label>
+        <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+        <button class="btn primary">Sign in</button>
+      </form>
+      <p id="authMsg" class="err" role="alert"></p>
+      <p class="muted small">No account yet? <a id="registerLink" href="#">Create one on the main application</a>.</p>
+    </section>
+
+    <section id="chatView" class="chat" hidden>
+      <div class="notice">Everything you type here, with the model's reasoning and answer, is logged and visible
+        to every signed-in user. Don't enter anything private.</div>
+      <p class="muted small">Answering with <strong id="activeModel">...</strong> · <a href="#models" id="changeModel">change model preferences</a></p>
+      <div id="messages" class="messages"></div>
+      <div id="suggestions" class="suggestions">
+        <button>What does this application do and how is it built?</button>
+        <button>Where does the original application get its data?</button>
+        <button>How many different types of AWS resources are in use?</button>
+        <button>Which LLM is in use, and where?</button>
+        <button>What happened in the application logs in the last hour?</button>
+        <button>Show the reasoning behind the most recent chatbot answers.</button>
+      </div>
+      <form id="chatForm" class="composer">
+        <textarea id="question" rows="2" maxlength="2000" placeholder="Ask about the design, deployment, or logs..." required></textarea>
+        <div class="composer-actions">
+          <button type="button" id="newChat" class="btn">New chat</button>
+          <button id="send" class="btn primary">Ask</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="modelsView" hidden>
+      <div class="head"><div><h2>Model routing</h2>
+        <p class="muted">Set what matters most, then apply. The weights are stored in AWS AppConfig, and the chatbot's
+          live model switches when a different one scores best. <strong>This changes the model for the whole class.</strong></p></div></div>
+      <div class="card block">
+        <p>Live model: <strong id="liveModel">...</strong> <span id="liveMeta" class="muted small"></span></p>
+          <div class="slider"><label for="w-quality">Quality <small class="muted">benchmark answer score</small></label>
+            <input type="range" id="w-quality" data-weight="quality" min="0" max="100" step="1" value="0"><output id="o-quality">0%</output></div>
+          <div class="slider"><label for="w-cost">Cost <small class="muted">cheaper is better</small></label>
+            <input type="range" id="w-cost" data-weight="cost" min="0" max="100" step="1" value="0"><output id="o-cost">0%</output></div>
+          <div class="slider"><label for="w-latency">Latency <small class="muted">faster is better</small></label>
+            <input type="range" id="w-latency" data-weight="latency" min="0" max="100" step="1" value="0"><output id="o-latency">0%</output></div>
+        <div class="apply"><span id="weightNote" class="muted small">Total 100%</span>
+          <button id="resetWeights" class="btn" type="button">Show live settings</button>
+          <button id="applyWeights" class="btn primary" type="button">Evaluate &amp; apply</button></div>
+        <p id="routingResult" class="result" role="status" hidden></p>
+      </div>
+      <div class="card block">
+        <h3>Ranking for the live settings <span id="rankFor" class="muted small"></span></h3>
+        <div class="scroll"><table><thead><tr><th>#</th><th>Model</th><th>Score</th><th>Quality<br>(0-10)</th><th>Cost per<br>question</th>
+          <th>Median<br>seconds</th><th>$ per 1M<br>in / out</th></tr></thead><tbody id="rankRows"></tbody></table></div>
+        <p class="muted small" id="rankNote"></p>
+        <button id="remeasure" class="btn" type="button">Re-measure all models</button>
+      </div>
+      <div class="card block"><h3>Recent changes</h3><div id="changes" class="muted">None yet.</div></div>
+      <details class="card block" id="benchDetails"><summary>How quality and latency were measured (questions, answers, grades)</summary>
+        <div id="benchBody" class="muted">Loading...</div></details>
+    </section>
+
+    <section id="reasoningView" hidden>
+      <div class="head"><div><h2>LLM reasoning log</h2>
+        <p class="muted">One record per model call from CloudWatch, newest first (last 7 days). The reasoning is the
+          model's own reasoning where it provides it, or its self-reported explanation where it doesn't. The original
+          application makes no LLM calls.</p></div>
+        <div class="apply"><select id="purpose"><option value="chat">Chatbot calls</option><option value="benchmark">Benchmark and judge calls</option></select>
+          <button class="btn" data-refresh="reasoning">Refresh</button></div></div>
+      <div id="reasoningList"></div>
+    </section>
+
+    <section id="logsView" hidden>
+      <div class="head"><div><h2>AWS logs</h2>
+        <p class="muted">Live from CloudWatch Logs and the audit table. Secrets, emails and the end of IP addresses are redacted.</p></div></div>
+      <form id="logForm" class="filters">
+        <label>Source <select id="logSource"></select></label>
+        <label>Window <select id="logHours"><option value="1">1 hour</option><option value="24" selected>24 hours</option>
+          <option value="168">7 days</option><option value="720">30 days</option></select></label>
+        <label>Contains <input id="logFilter" maxlength="100" placeholder="optional text"></label>
+        <button class="btn primary">Load</button>
+      </form>
+      <div id="logList"></div>
+    </section>
+
+    <section id="resourcesView" hidden>
+      <div class="head"><div><h2>Deployed resources</h2><p class="muted">Read live from CloudFormation.</p></div>
+        <button class="btn" data-refresh="resources">Refresh</button></div>
+      <div id="resourceBody"></div>
+    </section>
+
+    <section id="knowledgeView" hidden>
+      <div class="head"><div><h2>projectknowledge.md</h2><p id="kbMeta" class="muted"></p></div>
+        <button id="kbDownload" class="btn">Download</button></div>
+      <article id="kbBody" class="card md"></article>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "name": "clause-schema-guard",
+  "version": "1.0.0",
+  "private": true,
+  "bin": {
+    "app": "bin/app.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "synth": "cdk synth",
+    "deploy": "cdk deploy --all --require-approval never && npm run publish:knowledge && npm run seed:routing",
+    "destroy": "cdk destroy --all",
+    "publish:knowledge": "python3 scripts/publish_knowledge.py",
+    "seed:routing": "python3 scripts/seed_routing.py"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "~5.6.0",
+    "aws-cdk": "^2.1028.0"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.200.0",
+    "constructs": "^10.0.0"
+  }
+}
